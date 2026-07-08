@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anti-Ransomware SOC Dashboard</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Custom Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <!-- Chart.js for Live Graphing -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Top Navigation / Header -->
+        <header class="app-header">
+            <div class="brand">
+                <i class="fa-solid fa-shield-halved brand-icon animate-pulse"></i>
+                <div class="brand-text">
+                    <h1>AegisGuard</h1>
+                    <span>Ransomware Detection Engine (Project 12)</span>
+                </div>
+            </div>
+            <div class="control-actions">
+                <div id="status-badge" class="status-badge status-inactive">
+                    <span class="dot"></span>
+                    <span class="status-text">OFFLINE</span>
+                </div>
+                <button id="toggle-detector-btn" class="btn btn-primary">
+                    <i class="fa-solid fa-power-off"></i> Start Monitor
+                </button>
+            </div>
+        </header>
+
+        <!-- Metrics Row -->
+        <section class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-icon rate-icon">
+                    <i class="fa-solid fa-gauge-high"></i>
+                </div>
+                <div class="metric-info">
+                    <span class="metric-label">Current Event Rate</span>
+                    <h2 id="metric-rate" class="metric-value">0</h2>
+                    <span class="metric-sub">modifications / window</span>
+                </div>
+            </div>
+            
+            <div class="metric-card">
+                <div class="metric-icon files-icon">
+                    <i class="fa-solid fa-file-shield"></i>
+                </div>
+                <div class="metric-info">
+                    <span class="metric-label">Honeypot Decoy Files</span>
+                    <h2 id="metric-files" class="metric-value">0</h2>
+                    <span class="metric-sub">active files in trap</span>
+                </div>
+            </div>
+
+            <div class="metric-card">
+                <div class="metric-icon alerts-icon">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <div class="metric-info">
+                    <span class="metric-label">Detections Triggered</span>
+                    <h2 id="metric-alerts" class="metric-value">0</h2>
+                    <span class="metric-sub">total incident alerts</span>
+                </div>
+            </div>
+
+            <div class="metric-card path-card">
+                <div class="metric-icon path-icon">
+                    <i class="fa-solid fa-folder-open"></i>
+                </div>
+                <div class="metric-info">
+                    <span class="metric-label">Monitored Honeypot Directory</span>
+                    <span id="metric-path" class="metric-path-text">C:\Users\...\honeypot</span>
+                    <span class="metric-sub">FIM tracking target</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Workspace Grid -->
+        <main class="main-grid">
+            <!-- Left Column: Controls & Configuration -->
+            <div class="workspace-column sidebar-column">
+                
+                <!-- Configuration Module -->
+                <div class="panel config-panel">
+                    <div class="panel-header">
+                        <i class="fa-solid fa-sliders"></i>
+                        <h3>Engine Configuration</h3>
+                    </div>
+                    <form id="config-form" class="panel-body">
+                        <div class="form-group">
+                            <label for="threshold">
+                                Rate Threshold
+                                <span class="tooltip" title="Number of file events required to trigger a rate-based alert."><i class="fa-solid fa-circle-info"></i></span>
+                            </label>
+                            <div class="range-container">
+                                <input type="range" id="threshold" name="threshold" min="3" max="30" value="8">
+                                <span id="threshold-val" class="range-val">8</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="window">
+                                Time Window (Seconds)
+                                <span class="tooltip" title="The sliding time window in seconds for tracking file event velocity."><i class="fa-solid fa-circle-info"></i></span>
+                            </label>
+                            <div class="range-container">
+                                <input type="range" id="window" name="window" min="1" max="15" value="4">
+                                <span id="window-val" class="range-val">4s</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="entropy_threshold">
+                                Shannon Entropy Threshold
+                                <span class="tooltip" title="Byte entropy threshold. Files exceeding this (0.0 to 8.0) are flagged as encrypted/compressed. Plaintext is usually < 5.0."><i class="fa-solid fa-circle-info"></i></span>
+                            </label>
+                            <div class="range-container">
+                                <input type="range" id="entropy_threshold" name="entropy_threshold" min="4.0" max="7.9" step="0.1" value="7.3">
+                                <span id="entropy-val" class="range-val">7.3</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="response_action">Incident Response Action</label>
+                            <select id="response_action" name="response_action" class="form-select">
+                                <option value="alert">⚠️ Log & Alert Only (Safe)</option>
+                                <option value="suspend">⏸️ Suspend Process (PID)</option>
+                                <option value="kill">☠️ Kill Process (PID)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group checkbox-group">
+                            <label class="switch">
+                                <input type="checkbox" id="enable_notifications" name="enable_notifications" checked>
+                                <span class="slider round"></span>
+                            </label>
+                            <span class="checkbox-label">Enable Desktop Alerts</span>
+                        </div>
+
+                        <button type="submit" class="btn btn-secondary btn-block">
+                            <i class="fa-solid fa-floppy-disk"></i> Apply & Save Config
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Adversary Simulation Control -->
+                <div class="panel simulation-panel">
+                    <div class="panel-header">
+                        <i class="fa-solid fa-flask"></i>
+                        <h3>Adversary Attack Simulator</h3>
+                    </div>
+                    <div class="panel-body sim-buttons">
+                        <button id="sim-populate-btn" class="btn btn-sim btn-outline">
+                            <i class="fa-solid fa-file-import"></i> Populate Decoy Files
+                        </button>
+                        <button id="sim-rename-btn" class="btn btn-sim btn-outline">
+                            <i class="fa-solid fa-file-signature"></i> Simulate Rename Attack
+                        </button>
+                        <button id="sim-encrypt-btn" class="btn btn-sim btn-outline">
+                            <i class="fa-solid fa-file-shield"></i> Simulate File Encryption
+                        </button>
+                        <button id="sim-note-btn" class="btn btn-sim btn-outline">
+                            <i class="fa-solid fa-file-circle-exclamation"></i> Drop Ransom Note
+                        </button>
+                        <div class="divider"></div>
+                        <button id="sim-all-btn" class="btn btn-sim btn-danger">
+                            <i class="fa-solid fa-radiation"></i> Trigger Full Attack Flow
+                        </button>
+                        <button id="sim-clean-btn" class="btn btn-sim btn-success">
+                            <i class="fa-solid fa-trash-can"></i> Purge Honeypot Trap
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Visualizations & Event Stream -->
+            <div class="workspace-column main-content-column">
+                
+                <!-- Live Velocity Line Chart -->
+                <div class="panel chart-panel">
+                    <div class="panel-header">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <h3>Live Event Velocity Rate</h3>
+                    </div>
+                    <div class="panel-body">
+                        <div class="chart-wrapper">
+                            <canvas id="velocity-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alert Stream (High Priority) -->
+                <div class="panel alerts-panel">
+                    <div class="panel-header alert-header-alert">
+                        <i class="fa-solid fa-bell"></i>
+                        <h3>Active Incident Alerts</h3>
+                        <span id="alerts-count-badge" class="count-badge">0</span>
+                    </div>
+                    <div class="panel-body list-body">
+                        <div id="alerts-container" class="alerts-container">
+                            <div class="empty-state">
+                                <i class="fa-solid fa-circle-check empty-icon text-success"></i>
+                                <p>System healthy. No suspicious activities detected in the honeypot.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- System Logs (Raw Output) -->
+                <div class="panel logs-panel">
+                    <div class="panel-header">
+                        <i class="fa-solid fa-terminal"></i>
+                        <h3>System Console Logs</h3>
+                    </div>
+                    <div class="panel-body list-body log-body">
+                        <div id="logs-container" class="logs-container">
+                            <!-- Logs will append here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Alert Overlay Modal -->
+    <div id="alert-modal" class="modal-overlay hidden">
+        <div class="modal-content animate-zoom">
+            <div class="modal-icon text-danger">
+                <i class="fa-solid fa-triangle-exclamation animate-bounce"></i>
+            </div>
+            <h2 class="modal-title text-danger">RANSOMWARE SUSPECT DETECTED!</h2>
+            <div class="modal-details">
+                <div class="modal-detail-row">
+                    <span class="detail-label">Reason:</span>
+                    <span id="modal-reason" class="detail-value text-warning">High-velocity write sequence</span>
+                </div>
+                <div class="modal-detail-row">
+                    <span class="detail-label">Offending Process:</span>
+                    <span id="modal-process" class="detail-value text-danger">unknown.exe</span>
+                </div>
+                <div class="modal-detail-row">
+                    <span class="detail-label">PID:</span>
+                    <span id="modal-pid" class="detail-value">9999</span>
+                </div>
+                <div class="modal-detail-row">
+                    <span class="detail-label">Average Entropy:</span>
+                    <span id="modal-entropy" class="detail-value">7.8</span>
+                </div>
+                <div class="modal-detail-row">
+                    <span class="detail-label">Response Action:</span>
+                    <span id="modal-action" class="detail-value badge-action">Killed Process</span>
+                </div>
+            </div>
+            <button id="close-modal-btn" class="btn btn-secondary">Acknowledge Alert</button>
+        </div>
+    </div>
+
+    <!-- Page Logic Script -->
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.log
+config.json
+
+# Ignore files inside honeypot, but keep the directory itself
+honeypot/*
+!honeypot/.gitkeep
+
+# IDE configuration folders
+.vscode/
+.idea/
